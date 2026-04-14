@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AgroPrice — Live Market Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    /* ─── Reset & Base ─────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0b0f0a;
+      --surface:   #111710;
+      --card:      #161d14;
+      --border:    rgba(134,190,80,0.15);
+      --accent:    #86be50;
+      --accent2:   #c8f07a;
+      --muted:     #4a5c40;
+      --text:      #d6ecc4;
+      --text-dim:  #7a9468;
+      --gold:      #e8c84a;
+      --danger:    #e06060;
+      --blue:      #5aadcc;
+      --amber:     #e8a83a;
+      --coral:     #e07850;
+
+      --font-head: 'Syne', sans-serif;
+      --font-mono: 'DM Mono', monospace;
+    }
+
+    html { font-size: 16px; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ─── Background Grid ──────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(134,190,80,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(134,190,80,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ─── Layout ───────────────────────────────────────── */
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem 4rem;
+    }
+
+    /* ─── Header ───────────────────────────────────────── */
+    .header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 2.5rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      font-family: var(--font-head);
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--accent2);
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+
+    .logo span { color: var(--accent); }
+
+    .tagline {
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 6px 14px;
+      border-radius: 100px;
+      border: 1px solid var(--border);
+      background: rgba(134,190,80,0.05);
+      color: var(--text-dim);
+      transition: all 0.3s;
+    }
+
+    .status-pill.live {
+      border-color: rgba(134,190,80,0.4);
+      color: var(--accent);
+      background: rgba(134,190,80,0.08);
+    }
+
+    .status-pill.loading {
+      border-color: rgba(232,200,74,0.4);
+      color: var(--gold);
+      background: rgba(232,200,74,0.06);
+    }
+
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .dot.pulse { animation: blink 1.8s ease-in-out infinite; }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+
+    /* ─── Metrics Strip ────────────────────────────────── */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin-bottom: 1.5rem;
+    }
+
+    .metric {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      opacity: 0;
+      transform: translateY(10px);
+      animation: fadeUp 0.5s forwards;
+    }
+
+    .metric:nth-child(1) { animation-delay: 0.05s; }
+    .metric:nth-child(2) { animation-delay: 0.10s; }
+    .metric:nth-child(3) { animation-delay: 0.15s; }
+    .metric:nth-child(4) { animation-delay: 0.20s; }
+
+    @keyframes fadeUp {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .metric-label {
+      font-size: 0.68rem;
+      color: var(--text-dim);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .metric-value {
+      font-family: var(--font-head);
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--accent2);
+      line-height: 1;
+    }
+
+    .metric-sub {
+      font-size: 0.65rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* ─── Best Market Banner ───────────────────────────── */
+    .best-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: linear-gradient(135deg, rgba(134,190,80,0.12), rgba(134,190,80,0.04));
+      border: 1px solid rgba(134,190,80,0.35);
+      border-radius: 12px;
+      padding: 14px 20px;
+      margin-bottom: 1.5rem;
+      animation: fadeUp 0.4s forwards;
+    }
+
+    .best-banner.show { display: flex; }
+
+    .best-tag {
+      font-size: 0.68rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 3px;
+    }
+
+    .best-name {
+      font-family: var(--font-head);
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--accent2);
+    }
+
+    .best-detail { font-size: 0.72rem; color: var(--text-dim); margin-top: 2px; }
+
+    .best-badge {
+      font-family: var(--font-head);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--bg);
+      background: var(--accent);
+      padding: 5px 14px;
+      border-radius: 100px;
+      letter-spacing: 0.05em;
+    }
+
+    /* ─── Filter Controls ──────────────────────────────── */
+    .controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 1.5rem;
+    }
+
+    .filter-btn {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      padding: 6px 14px;
+      border-radius: 100px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-dim);
+      cursor: pointer;
+      transition: all 0.2s;
+      text-transform: uppercase;
+    }
+
+    .filter-btn:hover {
+      border-color: rgba(134,190,80,0.4);
+      color: var(--text);
+    }
+
+    .filter-btn.active {
+      background: rgba(134,190,80,0.12);
+      border-color: rgba(134,190,80,0.5);
+      color: var(--accent2);
+    }
+
+    .refresh-btn {
+      margin-left: auto;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      padding: 6px 16px;
+      border-radius: 100px;
+      border: 1px solid rgba(90,173,204,0.3);
+      background: rgba(90,173,204,0.05);
+      color: var(--blue);
+      cursor: pointer;
+      transition: all 0.2s;
+      text-transform: uppercase;
+    }
+
+    .refresh-btn:hover { background: rgba(90,173,204,0.12); }
+    .refresh-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ─── Crop Cards ───────────────────────────────────── */
+    .crops-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .crop-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px;
+      opacity: 0;
+      transform: translateY(14px);
+      transition: border-color 0.3s;
+    }
+
+    .crop-card.visible {
+      animation: fadeUp 0.45s forwards;
+    }
+
+    .crop-card:hover { border-color: rgba(134,190,80,0.3); }
+
+    .crop-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .crop-title {
+      font-family: var(--font-head);
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .crop-icon {
+      width: 28px; height: 28px;
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px;
+    }
+
+    .crop-meta {
+      font-size: 0.68rem;
+      color: var(--text-dim);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .crop-spread {
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    .crop-spread span { color: var(--gold); }
+
+    /* ─── Bar Chart ────────────────────────────────────── */
+    .bars { display: flex; flex-direction: column; gap: 9px; }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 110px 1fr 80px;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .bar-label {
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bar-track {
+      height: 22px;
+      background: rgba(255,255,255,0.04);
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.04);
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      width: 0%;
+      transition: width 0.75s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+      position: relative;
+    }
+
+    .bar-fill::after {
+      content: '';
+      position: absolute;
+      right: 0; top: 0; bottom: 0;
+      width: 2px;
+      background: rgba(255,255,255,0.25);
+      border-radius: 0 4px 4px 0;
+    }
+
+    /* color variants */
+    .bar-green  { background: linear-gradient(90deg, #2d5c1a, #3d8022); }
+    .bar-teal   { background: linear-gradient(90deg, #1a4a5c, #2a7a8a); }
+    .bar-amber  { background: linear-gradient(90deg, #5c3a0a, #9a6420); }
+    .bar-coral  { background: linear-gradient(90deg, #5c2a18, #9a4430); }
+    .bar-best   { background: linear-gradient(90deg, #4a8c1e, var(--accent)); }
+
+    .bar-value {
+      font-size: 0.7rem;
+      color: var(--text);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .bar-value.best { color: var(--accent2); font-weight: 500; }
+
+    .best-star {
+      font-size: 0.65rem;
+      color: var(--accent);
+      margin-left: 4px;
+    }
+
+    /* ─── Skeleton Loader ──────────────────────────────── */
+    .skeleton {
+      height: 140px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      animation: shimmer 1.5s infinite;
+      background-size: 200% 100%;
+      background-image: linear-gradient(
+        90deg,
+        var(--card) 0%, rgba(134,190,80,0.05) 50%, var(--card) 100%
+      );
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* ─── Timestamp ────────────────────────────────────── */
+    .footer-ts {
+      margin-top: 1.5rem;
+      font-size: 0.67rem;
+      color: var(--muted);
+      text-align: right;
+      letter-spacing: 0.06em;
+    }
+
+    /* ─── Responsive ───────────────────────────────────── */
+    @media (max-width: 600px) {
+      .bar-row { grid-template-columns: 80px 1fr 70px; }
+      .logo { font-size: 1.5rem; }
+      .metric-value { font-size: 1.3rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- ── Header ── -->
+  <header class="header">
+    <div>
+      <div class="logo">Agro<span>Price</span></div>
+      <div class="tagline">Live Commodity Market Intelligence</div>
+    </div>
+    <div class="status-pill loading" id="statusPill">
+      <span class="dot pulse"></span>
+      <span id="statusText">Fetching data…</span>
+    </div>
+  </header>
+
+  <!-- ── Metrics ── -->
+  <div class="metrics" id="metricsStrip">
+    <div class="metric">
+      <div class="metric-label">Markets</div>
+      <div class="metric-value" id="m-markets">—</div>
+      <div class="metric-sub">Regional hubs</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Crops</div>
+      <div class="metric-value" id="m-crops">—</div>
+      <div class="metric-sub">Staple foods tracked</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Avg. price</div>
+      <div class="metric-value" id="m-avg">—</div>
+      <div class="metric-sub">RWF / kg blended</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Updated</div>
+      <div class="metric-value" id="m-time" style="font-size:1.1rem;">—</div>
+      <div class="metric-sub">Auto-refreshes every 30s</div>
+    </div>
+  </div>
+
+  <!-- ── Best Market Banner ── -->
+  <div class="best-banner" id="bestBanner">
+    <div>
+      <div class="best-tag">★ Best market today</div>
+      <div class="best-name" id="bestName">—</div>
+      <div class="best-detail" id="bestDetail">—</div>
+    </div>
+    <div class="best-badge" id="bestBadge">—</div>
+  </div>
+
+  <!-- ── Controls ── -->
+  <div class="controls" id="controls">
+    <button class="filter-btn active" onclick="filterCrop('all', this)">All crops</button>
+    <button class="filter-btn" onclick="filterCrop('Maize', this)">Maize</button>
+    <button class="filter-btn" onclick="filterCrop('Beans', this)">Beans</button>
+    <button class="filter-btn" onclick="filterCrop('Rice', this)">Rice</button>
+    <button class="filter-btn" onclick="filterCrop('Sorghum', this)">Sorghum</button>
+    <button class="refresh-btn" id="refreshBtn" onclick="loadData()">↻ Refresh</button>
+  </div>
+
+  <!-- ── Crop Cards ── -->
+  <div class="crops-grid" id="cropsGrid">
+    <div class="skeleton"></div>
+    <div class="skeleton" style="height:120px;animation-delay:0.1s"></div>
+    <div class="skeleton" style="height:120px;animation-delay:0.2s"></div>
+  </div>
+
+  <div class="footer-ts" id="footerTs"></div>
+</div>
+
+<script>
+  /* ─────────────────────────────────────────────────────────
+     CONFIG
+  ───────────────────────────────────────────────────────── */
+  const MARKETS = [
+    "Kigali Central",
+    "Gitega Market",
+    "Kampala City",
+    "Nairobi Wakulima",
+    "Dar es Salaam"
+  ];
+
+  const CROPS = [
+    { name: "Maize",   icon: "🌽", iconBg: "#1e3a0a", unit: "RWF/kg", base: [340, 310, 360, 295, 325] },
+    { name: "Beans",   icon: "🫘", iconBg: "#3a1a0a", unit: "RWF/kg", base: [620, 590, 640, 610, 580] },
+    { name: "Rice",    icon: "🌾", iconBg: "#1a2e3a", unit: "RWF/kg", base: [980, 1020, 960, 1050, 990] },
+    { name: "Sorghum", icon: "🌿", iconBg: "#2e1a3a", unit: "RWF/kg", base: [270, 250, 290, 260, 280] }
+  ];
+
+  const BAR_COLORS = ["bar-green", "bar-teal", "bar-amber", "bar-coral"];
+
+  /* ─────────────────────────────────────────────────────────
+     STATE
+  ───────────────────────────────────────────────────────── */
+  let currentData = null;
+  let activeFilter = "all";
+  let refreshTimer = null;
+
+  /* ─────────────────────────────────────────────────────────
+     SIMULATED API FETCH
+     Replace this function with a real fetch() call to your
+     Commodity Price API endpoint, e.g.:
+       const res = await fetch("https://api.yourprovider.com/v1/prices?crops=maize,beans,rice&country=RW");
+       const json = await res.json();
+  ───────────────────────────────────────────────────────── */
+  function simulateAPIFetch() {
+    return new Promise((resolve) => {
+      const delay = 700 + Math.random() * 600;
+      setTimeout(() => {
+        // Simulate API response — map each crop to market prices
+        const data = CROPS.map(crop => ({
+          name: crop.name,
+          icon: crop.icon,
+          iconBg: crop.iconBg,
+          unit: crop.unit,
+          markets: MARKETS.map((market, i) => ({
+            market,
+            // Add realistic variance ±8% on each refresh
+            price: Math.round(crop.base[i] * (0.92 + Math.random() * 0.16))
+          }))
+        }));
+        resolve(data);
+      }, delay);
+    });
+  }
+
+  /* ─────────────────────────────────────────────────────────
+     HELPERS
+  ───────────────────────────────────────────────────────── */
+  function findBestMarket(data) {
+    // Sum all crop prices per market, find the highest total
+    const totals = {};
+    MARKETS.forEach(m => totals[m] = 0);
+    data.forEach(crop => {
+      crop.markets.forEach(m => totals[m.market] += m.price);
+    });
+    const sorted = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+    const best = sorted[0];
+    return {
+      name: best[0],
+      avgPrice: Math.round(best[1] / data.length)
+    };
+  }
+
+  function fmt(n) {
+    return n.toLocaleString();
+  }
+
+  function now() {
+    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  /* ─────────────────────────────────────────────────────────
+     RENDER METRICS
+  ───────────────────────────────────────────────────────── */
+  function renderMetrics(data) {
+    const allPrices = data.flatMap(c => c.markets.map(m => m.price));
+    const avg = Math.round(allPrices.reduce((a, b) => a + b, 0) / allPrices.length);
+    document.getElementById("m-markets").textContent = MARKETS.length;
+    document.getElementById("m-crops").textContent = data.length;
+    document.getElementById("m-avg").textContent = fmt(avg);
+    document.getElementById("m-time").textContent = now();
+  }
+
+  /* ─────────────────────────────────────────────────────────
+     RENDER BEST MARKET BANNER
+  ───────────────────────────────────────────────────────── */
+  function renderBest(data) {
+    const best = findBestMarket(data);
+    const banner = document.getElementById("bestBanner");
+    banner.classList.add("show");
+    document.getElementById("bestName").textContent = best.name;
+    document.getElementById("bestDetail").textContent =
+      `Highest blended average across all crops — sell here for maximum returns`;
+    document.getElementById("bestBadge").textContent =
+      fmt(best.avgPrice) + " RWF/kg avg";
+  }
+
+  /* ─────────────────────────────────────────────────────────
+     RENDER CROP CARDS WITH BAR CHART
+  ───────────────────────────────────────────────────────── */
+  function renderCrops(data) {
+    const bestMarket = findBestMarket(data).name;
+    const visible = activeFilter === "all"
+      ? data
+      : data.filter(c => c.name === activeFilter);
+
+    const grid = document.getElementById("cropsGrid");
+
+    // Build HTML strings — efficient DOM construction
+    const cardsHTML = visible.map((crop, ci) => {
+      const max = Math.max(...crop.markets.map(m => m.price));
+      const min = Math.min(...crop.markets.map(m => m.price));
+      const spread = max - min;
+
+      const barsHTML = crop.markets.map((m, i) => {
+        const isBest = m.market === bestMarket;
+        const pct = Math.round((m.price / (max * 1.1)) * 100);
+        const colorClass = isBest ? "bar-best" : BAR_COLORS[i % BAR_COLORS.length];
+        const shortName = m.market.split(" ").slice(0, 2).join(" ");
+
+        return `
+          <div class="bar-row">
+            <div class="bar-label">${shortName}</div>
+            <div class="bar-track">
+              <div class="bar-fill ${colorClass}" data-width="${pct}"></div>
+            </div>
+            <div class="bar-value${isBest ? ' best' : ''}">
+              ${fmt(m.price)}${isBest ? '<span class="best-star">★</span>' : ''}
+            </div>
+          </div>`;
+      }).join("");
+
+      return `
+        <div class="crop-card visible" style="animation-delay: ${ci * 0.08}s">
+          <div class="crop-header">
+            <div class="crop-title">
+              <div class="crop-icon" style="background:${crop.iconBg}">${crop.icon}</div>
+              ${crop.name}
+            </div>
+            <div>
+              <div class="crop-meta">${crop.unit}</div>
+              <div class="crop-spread">Spread: <span>${fmt(spread)} RWF</span></div>
+            </div>
+          </div>
+          <div class="bars">${barsHTML}</div>
+        </div>`;
+    }).join("");
+
+    grid.innerHTML = cardsHTML;
+
+    // Animate bar widths after DOM paint
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        grid.querySelectorAll(".bar-fill").forEach(bar => {
+          bar.style.width = bar.dataset.width + "%";
+        });
+      });
+    });
+  }
+
+  /* ─────────────────────────────────────────────────────────
+     STATUS PILL
+  ───────────────────────────────────────────────────────── */
+  function setStatus(state) {
+    const pill = document.getElementById("statusPill");
+    const txt = document.getElementById("statusText");
+    pill.className = "status-pill " + state;
+    if (state === "loading") {
+      txt.textContent = "Fetching data…";
+    } else if (state === "live") {
+      txt.textContent = "Live — data fresh";
+    } else {
+      txt.textContent = "API error";
+    }
+  }
+
+  /* ─────────────────────────────────────────────────────────
+     FILTER
+  ───────────────────────────────────────────────────────── */
+  function filterCrop(name, btn) {
+    activeFilter = name;
+    document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    if (currentData) renderCrops(currentData);
+  }
+
+  /* ─────────────────────────────────────────────────────────
+     MAIN LOAD FUNCTION
+     This is where the API call happens and all rendering flows from.
+  ───────────────────────────────────────────────────────── */
+  async function loadData() {
+    const btn = document.getElementById("refreshBtn");
+    btn.disabled = true;
+    setStatus("loading");
+
+    try {
+      // ── STEP 1: Fetch data from API ──────────────────────
+      const data = await simulateAPIFetch();
+      currentData = data;
+
+      // ── STEP 2: Update summary metrics ──────────────────
+      renderMetrics(data);
+
+      // ── STEP 3: Calculate and display best market ───────
+      renderBest(data);
+
+      // ── STEP 4: Render bar charts for each crop ─────────
+      renderCrops(data);
+
+      // ── STEP 5: Update footer timestamp ─────────────────
+      const dateStr = new Date().toLocaleDateString([], {
+        weekday: "short", year: "numeric", month: "short", day: "numeric"
+      });
+      document.getElementById("footerTs").textContent =
+        `Data via Commodity Price API · ${dateStr} · ${now()} · Auto-refresh in 30s`;
+
+      setStatus("live");
+    } catch (err) {
+      console.error("API error:", err);
+      setStatus("error");
+      document.getElementById("cropsGrid").innerHTML =
+        `<div style="color:var(--danger);font-size:0.85rem;padding:2rem;text-align:center;">
+          Failed to load market data. Check your API connection and try again.
+         </div>`;
+    } finally {
+      btn.disabled = false;
+    }
+
+    // ── Schedule next auto-refresh ───────────────────────
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(loadData, 30000);
+  }
+
+  /* ─────────────────────────────────────────────────────────
+     INIT
+  ───────────────────────────────────────────────────────── */
+  loadData();
+</script>
+</body>
+</html>
